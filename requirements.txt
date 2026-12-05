@@ -1,0 +1,5 @@
+# Versions tested together by the Fetch.ai Innovation Lab examples
+uagents==0.25.5
+uagents-core==0.4.9
+requests>=2.31
+python-dotenv>=1.0
