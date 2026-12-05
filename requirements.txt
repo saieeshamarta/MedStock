@@ -1,5 +1,6 @@
-# Versions tested together by the Fetch.ai Innovation Lab examples
+# Versions used for this release's real SDK integration tests (Python 3.12).
 uagents==0.25.5
 uagents-core==0.4.9
 requests>=2.31
 python-dotenv>=1.0
+psutil==7.2.2

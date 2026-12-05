@@ -15,7 +15,8 @@ import sqlite3
 from datetime import date, timedelta
 from pathlib import Path
 
-DB_PATH = Path(__file__).parent / "clinic.db"
+from config import DB_PATH
+
 DAYS = 180
 random.seed(42)
 
@@ -55,10 +56,15 @@ def seasonal_factor(category: str, day_index: int) -> float:
     return 1.0
 
 
-def main() -> None:
-    if DB_PATH.exists():
-        DB_PATH.unlink()
-    con = sqlite3.connect(DB_PATH)
+def main(db_path=None) -> None:
+    """Create the demo data only if missing; never overwrite an existing database."""
+    path = Path(db_path) if db_path is not None else DB_PATH
+    if path.exists():
+        print(f"Kept existing database: {path}")
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    random.seed(42)
+    con = sqlite3.connect(path)
     cur = con.cursor()
     cur.executescript(
         """
@@ -105,7 +111,7 @@ def main() -> None:
 
     con.commit()
     con.close()
-    print(f"Wrote {DB_PATH} with {len(ITEMS)} items and {DAYS} days of usage.")
+    print(f"Created demo database with {len(ITEMS)} items and {DAYS} days of usage.")
 
 
 if __name__ == "__main__":

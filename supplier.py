@@ -1,109 +1,125 @@
-"""Simulated medical distributor agent (quotes, purchase orders, payment).
-
-  python supplier.py "MedLine Direct"
-  python supplier.py "ValueMed Supply"
-  python supplier.py "QuickCare Dist"      # set to slow in config.py: never answers quotes
-
-Profiles (price, lead time, out-of-stock items) live in config.py.
-After accepting a purchase order the supplier asks for payment with the
-Agent Payment Protocol: RequestPayment -> CommitPayment -> CompletePayment.
-"""
-import sys
+"""Three distinct simulated suppliers; genuine uAgents messages, no real payment."""
 from datetime import date, timedelta
-
-from uagents import Agent, Context, Protocol
+from uagents import Agent, Protocol
 from uagents_core.contrib.protocols.payment import (
-    CancelPayment,
-    CommitPayment,
-    CompletePayment,
-    Funds,
-    RejectPayment,
-    RequestPayment,
-    payment_protocol_spec,
+    CancelPayment, CommitPayment, CompletePayment, Funds, RejectPayment,
+    RequestPayment, payment_protocol_spec,
 )
-
-from config import PAYMENT_CURRENCY, PAYMENT_METHOD, SUPPLIERS, seed_for
+from agent_common import add_health, money
+from config import BUREAU_PORT, PAYMENT_CURRENCY, SUPPLIERS, STATE_PATH, agent_options, seed_for
 from data_gen import ITEMS
 from models import POConfirm, PORequest, QuoteRequest, QuoteResponse, QuotedLine
+from state_store import StateStore
 
-if len(sys.argv) < 2 or sys.argv[1] not in SUPPLIERS:
-    sys.exit(f"usage: python supplier.py <name>   names: {', '.join(SUPPLIERS)}")
-NAME = sys.argv[1]
-CFG = SUPPLIERS[NAME]
 LIST_PRICE = {i[0]: i[5] for i in ITEMS}
 
-agent = Agent(name=NAME.lower().replace(" ", "-"), seed=seed_for(NAME), port=CFG["port"], mailbox=True)
-payments = Protocol(spec=payment_protocol_spec, role="seller")
-orders: dict[str, dict] = {}  # po_id -> {"confirm": POConfirm, "total": float, "paid": bool, "buyer": str}
+
+def make_quote(name, req):
+    cfg = SUPPLIERS[name]
+    if not req.lines or len(req.lines) > 100:
+        raise ValueError("A quote needs 1 to 100 items")
+    if len({line.item_id for line in req.lines}) != len(req.lines):
+        raise ValueError("Repeated item in basket")
+    if any(line.qty <= 0 or line.qty > 1_000_000 for line in req.lines):
+        raise ValueError("Invalid quantity")
+    lines = [QuotedLine(item_id=l.item_id, qty=l.qty,
+                       unit_price=float(money(money(LIST_PRICE.get(l.item_id, 0)) * money(cfg['price']))),
+                       available=l.item_id in LIST_PRICE and l.item_id not in cfg['out_of_stock'])
+             for l in req.lines]
+    total = money(sum(money(l.unit_price) * l.qty for l in lines if l.available))
+    return QuoteResponse(request_id=req.request_id, supplier=name, lines=lines,
+                         total=float(total), lead_days=cfg['lead'])
 
 
-@agent.on_event("startup")
-async def hello(ctx: Context):
-    ctx.logger.info(f"{NAME} address: {agent.address}  (slow={CFG['slow']})")
+def create_supplier(name, *, mailbox=True, loop=None, store=None):
+    if name not in SUPPLIERS:
+        raise ValueError("Unknown supplier")
+    cfg = SUPPLIERS[name]
+    agent = Agent(name=name.lower().replace(' ', '-'), seed=seed_for(name),
+                  port=BUREAU_PORT, **agent_options(mailbox, loop=loop))
+    store = store or StateStore(STATE_PATH)
+    scope = f"supplier:{agent.address}"
+    payments = Protocol(spec=payment_protocol_spec, role='seller')
+    add_health(agent, name, 'Simulated supplier quotes and orders')
 
+    @agent.on_message(model=QuoteRequest, replies=QuoteResponse)
+    async def quote(ctx, sender, req):
+        ctx.logger.info("REQUEST %s quote %s", name, req.request_id)
+        try:
+            result = make_quote(name, req)
+        except ValueError as exc:
+            ctx.logger.warning("Invalid quote: %s", exc)
+            result = QuoteResponse(request_id=req.request_id, supplier=name, lines=[], total=0, lead_days=cfg['lead'])
+        await ctx.send(sender, result)
+        ctx.logger.info("RESPONSE %s quote %s total=%.2f", name, req.request_id, result.total)
 
-@agent.on_message(model=QuoteRequest, replies=QuoteResponse)
-async def quote(ctx: Context, sender: str, req: QuoteRequest):
-    if CFG["slow"]:
-        ctx.logger.info("slow mode: ignoring quote request")
-        return
-    lines = [
-        QuotedLine(
-            item_id=l.item_id,
-            qty=l.qty,
-            unit_price=round(LIST_PRICE.get(l.item_id, 5.0) * CFG["price"], 2),
-            available=l.item_id not in CFG["out_of_stock"],
-        )
-        for l in req.lines
-    ]
-    total = round(sum(x.qty * x.unit_price for x in lines if x.available), 2)
-    await ctx.send(sender, QuoteResponse(request_id=req.request_id, supplier=NAME,
-                                         lines=lines, total=total, lead_days=CFG["lead"]))
-
-
-@agent.on_message(model=PORequest, replies=POConfirm)
-async def purchase(ctx: Context, sender: str, po: PORequest):
-    new = po.po_id not in orders
-    if new:  # idempotent: the same PO id never creates a second order
-        eta = (date.today() + timedelta(days=CFG["lead"])).strftime("%a %b %d")
-        orders[po.po_id] = {
-            "confirm": POConfirm(po_id=po.po_id, supplier=NAME, status="accepted", eta=eta),
-            "total": po.total, "paid": False, "buyer": sender,
-        }
-        ctx.logger.info(f"Accepted {po.po_id} for ${po.total:,.2f}")
-    await ctx.send(sender, orders[po.po_id]["confirm"])
-
-    if new:  # invoice the buyer through the Payment Protocol
+    @agent.on_message(model=PORequest, replies={POConfirm, RequestPayment})
+    async def purchase(ctx, sender, po):
+        ctx.logger.info("REQUEST %s order %s", name, po.po_id)
+        key = f"{sender}:{po.po_id}"
+        existing = store.get(scope, key)
+        fingerprint = {"request_id": po.request_id, "lines": [line.dict() for line in po.lines], "total": po.total}
+        problem = ''
+        try:
+            expected = make_quote(name, QuoteRequest(request_id=po.request_id, lines=po.lines))
+            if not all(line.available for line in expected.lines):
+                problem = 'Requested item unavailable'
+            elif money(expected.total) != money(po.total):
+                problem = 'Order total differs from supplier price'
+            elif existing and existing['fingerprint'] != fingerprint:
+                problem = 'This order reference was already used for a different order'
+        except (ValueError, ArithmeticError):
+            problem = 'Invalid order'
+        if problem:
+            ctx.logger.warning("Order rejected: %s", problem)
+            await ctx.send(sender, POConfirm(po_id=po.po_id, supplier=name, status='rejected', eta=''))
+            return
+        if not existing:
+            existing = {'fingerprint': fingerprint, 'buyer': sender, 'total': float(money(po.total)),
+                        'eta': (date.today() + timedelta(days=cfg['lead'])).isoformat(), 'paid': False, 'txn': None}
+            store.put(scope, key, existing)
+        await ctx.send(sender, POConfirm(po_id=po.po_id, supplier=name, status='accepted', eta=existing['eta']))
+        # Repeated PO requests resend the SAME invoice; the buyer reuses the same transaction ID.
         await ctx.send(sender, RequestPayment(
-            accepted_funds=[Funds(amount=f"{po.total:.2f}", currency=PAYMENT_CURRENCY, payment_method=PAYMENT_METHOD)],
-            recipient=str(agent.address),
-            deadline_seconds=300,
-            reference=po.po_id,
-            description=f"{NAME} invoice for purchase order {po.po_id}",
-        ))
+            accepted_funds=[Funds(amount=f"{existing['total']:.2f}", currency=PAYMENT_CURRENCY, payment_method='demo')],
+            recipient=agent.address, deadline_seconds=300, reference=po.po_id,
+            description=f"Simulated {name} invoice"))
+        ctx.logger.info("ACCEPTED %s %s (simulation)", name, po.po_id)
+
+    @payments.on_message(CommitPayment)
+    async def on_commit(ctx, sender, msg):
+        key = f"{sender}:{msg.reference or ''}"
+        order = store.get(scope, key)
+        problem = ''
+        try:
+            if not order or order['buyer'] != sender:
+                problem = 'Unknown purchase order'
+            elif msg.funds.payment_method != 'demo' or msg.funds.currency != PAYMENT_CURRENCY:
+                problem = 'Only demo USD payments are supported'
+            elif msg.recipient != agent.address or not msg.transaction_id.startswith('demo-'):
+                problem = 'Invalid simulated payment recipient or identifier'
+            elif money(msg.funds.amount) != money(order['total']):
+                problem = 'Amount does not match invoice'
+            elif order['txn'] and order['txn'] != msg.transaction_id:
+                problem = 'Order has already been settled with another transaction'
+        except (ValueError, ArithmeticError):
+            problem = 'Invalid payment amount'
+        if problem:
+            await ctx.send(sender, CancelPayment(transaction_id=msg.transaction_id, reason=problem))
+            return
+        order.update(paid=True, txn=msg.transaction_id)
+        store.put(scope, key, order)
+        ctx.logger.info("PAYMENT COMPLETE %s %s (simulation)", name, msg.reference)
+        await ctx.send(sender, CompletePayment(transaction_id=msg.transaction_id))
+
+    @payments.on_message(RejectPayment)
+    async def on_reject(ctx, sender, msg):
+        ctx.logger.warning('Payment rejected by buyer: %s', msg.reason)
+
+    agent.include(payments, publish_manifest=mailbox)
+    return agent
 
 
-@payments.on_message(CommitPayment)
-async def on_commit(ctx: Context, sender: str, msg: CommitPayment):
-    order = orders.get(msg.reference or "")
-    if not order or sender != order["buyer"]:
-        await ctx.send(sender, CancelPayment(transaction_id=msg.transaction_id, reason="unknown purchase order"))
-        return
-    if abs(float(msg.funds.amount) - order["total"]) > 0.01:
-        await ctx.send(sender, CancelPayment(transaction_id=msg.transaction_id, reason="amount does not match invoice"))
-        return
-    # A real deployment verifies the transaction on-chain / with the payment provider here.
-    order["paid"] = True
-    ctx.logger.info(f"Payment for {msg.reference} received: {msg.funds.amount} {msg.funds.currency} ({msg.transaction_id})")
-    await ctx.send(sender, CompletePayment(transaction_id=msg.transaction_id))
-
-
-@payments.on_message(RejectPayment)
-async def on_reject(ctx: Context, sender: str, msg: RejectPayment):
-    ctx.logger.warning(f"Buyer rejected payment: {msg.reason}")
-
-
-agent.include(payments, publish_manifest=True)
-
-if __name__ == "__main__":
-    agent.run()
+if __name__ == '__main__':
+    from run_network import main
+    main()

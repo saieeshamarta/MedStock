@@ -1,0 +1,51 @@
+MEDSTOCK 5.0 — START HERE
+
+This is a complete replacement source package. Do not mix it with V4.
+
+INSTALL ON YOUR EXISTING WINDOWS COMPUTER
+1. In File Explorer, right-click the downloaded ZIP and choose Extract All.
+2. Open the extracted folder. Double-click INSTALL_MEDSTOCK.cmd.
+3. Keep the one MedStock window open. Use your existing @drpill chat in ASI:One.
+
+The installer targets C:\Hackathon\MedStock. It backs up matching source files,
+stops only verified MedStock processes from that folder, and installs the new
+code. It retains your .env, private_keys.json, clinic.db, .git and saved order ledger.
+It uses C:\MedStock-venv\Scripts\python.exe directly. No activation command needed.
+Do not delete or recreate your .env.
+
+A healthy local startup reports:
+LOCAL NETWORK CHECK: 6/6 agents responded
+
+SEND THESE IN ASI:ONE, ONE AT A TIME
+@drpill What can you do?
+@drpill Which agents are available?
+@drpill Can QuickCare deliver saline bags urgently?
+@drpill Compare suppliers for saline and gloves
+@drpill Which supplier is cheapest for the complete order?
+@drpill Choose MedLine Direct
+@drpill Show me the purchase order
+@drpill Approve the simulated order
+
+Use the approval prompt only after reviewing the draft. All orders and payments
+are simulated. A supplier's lower subtotal is labelled partial if items are missing.
+
+AFTER INSTALLATION
+START_MEDSTOCK.cmd     Start the network (safe to click again).
+RESTART_MEDSTOCK.cmd   Restart your network after a code change.
+STOP_MEDSTOCK.cmd      Stop only MedStock from this project.
+VIEW_LOGS.cmd          Read every agent's log in one place.
+AGENT_LINKS.html       Generated at startup: six friendly names and profile links.
+
+One running window is expected. The six distinct agents share port 9000.
+The earlier six-window launcher is replaced.
+
+If startup fails, send the last 15 lines of that single window. Do not change
+ports, recreate identities or send cryptocurrency. Existing profile names,
+@drpill, and avatars remain managed by Agentverse.
+
+VERIFICATION BOUNDARY
+The package is checked with real uAgents message dispatch, not the earlier fake
+message bus. Local tests cover all six handlers, questions, quotes, approvals,
+simulated payment, duplicate protection, and safe process control.
+Your signed-in ASI:One session, actual mailbox connection, Windows CMD/PowerShell
+execution, and final rendering of native cards still require your computer.

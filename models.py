@@ -90,3 +90,14 @@ class ShortageResult(Model):
 class ShortageResponse(Model):
     request_id: str
     results: list[ShortageResult]
+
+
+class HealthRequest(Model):
+    request_id: str
+
+
+class HealthResponse(Model):
+    request_id: str
+    name: str
+    role: str
+    version: str

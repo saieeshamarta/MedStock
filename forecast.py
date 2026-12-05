@@ -15,7 +15,8 @@ from pathlib import Path
 
 import requests
 
-DB_PATH = Path(__file__).parent / "clinic.db"
+from config import DB_PATH
+
 LEAD_DAYS = 5          # typical supplier lead time
 SAFETY_DAYS = 7        # buffer on top of lead time
 COVER_TARGET_DAYS = 30 # how many days an order should cover
@@ -79,7 +80,7 @@ def analyze(db_path: Path = DB_PATH, use_live_flu: bool = True) -> tuple[list[Ri
     if not Path(db_path).exists():
         raise FileNotFoundError("clinic.db not found - run `python data_gen.py` first")
     flu_mult, flu_note = flu_multiplier() if use_live_flu else (1.0, "flu data skipped")
-    con = sqlite3.connect(db_path)
+    con = sqlite3.connect(f"file:{Path(db_path).resolve().as_posix()}?mode=ro", uri=True)
     items = con.execute(
         "SELECT id, name, category, unit, unit_cost, on_hand, controlled FROM items"
     ).fetchall()
