@@ -187,6 +187,7 @@ The proposed customers are independent clinics and small pharmacies without dedi
 - [SJSU Fetch-a-thon hackpack](https://innovationlab.fetch.ai/events/hackathons/sjsu-fetch-a-thon-2026-lwmhcc0qbwrsaef/hackpack)
 - [Live agent profile](https://agentverse.ai/agents/details/agent1qvkkzwxlj9zlr8gqrds3m84c2ka68dnjxas8nm7ee3463te5d6wusjl5ds4/profile)
 - [Verification and test results](VERIFICATION.md)
-- Demo video and shared conversation: add the team's final share links after recording.
+- [MedStock demo video](https://drive.google.com/file/d/1wadwU7E_ALmkm4ZLvbHhVzayeot6J5dy/view?ts=6b144e60)
+- [Shared ASI:One demonstration conversation](https://asi1.ai/shared-chat/8823932d-c118-46d2-bd5f-c5b1aa67931b)
 
 The primary workflow remains inside ASI:One. The generated local directory is a convenience for opening agent profiles, not a replacement application.
