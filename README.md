@@ -1,193 +1,257 @@
-# MedStock · Multi-agent medical inventory assistant
+# MedStock
+
+### Smarter inventory. Healthier communities.
 
 ![tag:innovationlab](https://img.shields.io/badge/innovationlab-3D8BD3)
 ![tag:hackathon](https://img.shields.io/badge/hackathon-5F43F1)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB)
+![Version](https://img.shields.io/badge/version-5.0.0-319B90)
 
-MedStock helps a clinic review synthetic inventory, forecast low stock, check external drug-shortage information, compare three simulated suppliers, and approve a simulated purchase order through ASI:One. It uses **six real Fetch.ai uAgents in one Bureau**. The coordinator is the user-facing chatbot; the other five agents provide typed services behind it.
+**A multi-agent medical inventory and procurement assistant built for the SJSU Fetch-a-thon 2026.**
 
-This release corrects message delivery, conversation navigation, native card fields, quote comparison and Windows startup. It is a structured domain assistant with tested natural-language routes, not an unrestricted language model. No LLM API key is required.
+MedStock connects predictive inventory analysis with actionable procurement. Six collaborating Fetch.ai agents help clinics identify potential stockouts, detect expiry risks, compare supplier offers and approve simulated purchases — all through a single ASI:One conversation.
 
-## Quick start for judges and new developers
+## Try MedStock
 
-**Live demo:** open [MedStock on Agentverse](https://agentverse.ai/agents/details/agent1qvkkzwxlj9zlr8gqrds3m84c2ka68dnjxas8nm7ee3463te5d6wusjl5ds4/profile), then use [ASI:One](https://asi1.ai) and message `@drpill`. The team's host computer must be running. The live ASI:One network-status check confirmed all six agents responded on December 5, 2026.
+| Resource | Link |
+|---|---|
+| Live agent | [Chat with @drpill on ASI:One](https://asi1.ai/ai/agent1qvkkzwxlj9zlr8gqrds3m84c2ka68dnjxas8nm7ee3463te5d6wusjl5ds4) |
+| Demo video | [Watch the demonstration](https://drive.google.com/file/d/1wadwU7E_ALmkm4ZLvbHhVzayeot6J5dy/view?ts=6b144e60) |
+| Shared conversation | [View the ASI:One walkthrough](https://asi1.ai/shared-chat/8823932d-c118-46d2-bd5f-c5b1aa67931b) |
+| Agentverse | [MedStock profile](https://agentverse.ai/agents/details/agent1qvkkzwxlj9zlr8gqrds3m84c2ka68dnjxas8nm7ee3463te5d6wusjl5ds4/profile) |
+| Technical verification | [39 passing automated tests](VERIFICATION.md) |
 
-**Run a fresh local copy:** Python 3.12 is recommended. Clone this repository, enter its directory and create a virtual environment.
+The live agent requires the team's host computer to be running and connected to the Internet. The shared conversation and recording provide examples of the workflow when the host is unavailable.
+
+> This is a hackathon prototype using synthetic inventory, simulated suppliers and simulated USD payments. It does not place real medical supply orders, transfer real funds or use patient records.
+
+## The problem
+
+Independent clinics, community pharmacies and smaller healthcare facilities may lack dedicated procurement teams. Staff must monitor stock, estimate demand, track expiry dates, investigate shortages and compare supplier offers. These fragmented tasks can lead to avoidable delays and inventory waste.
+
+MedStock helps a manager move from **What are we running low on?** to **What should we order, from whom, and when?**
+
+## What MedStock does
+
+- **Forecast stockouts:** estimate daily consumption, days of coverage and recommended reorder quantities using historical usage.
+- **Identify expiry risks:** estimate potentially unused quantities and their associated inventory value.
+- **Check drug shortages:** query openFDA and distinguish matching records, no matching record and unavailable data.
+- **Compare suppliers:** evaluate item availability, price, delivery lead time and complete versus partial orders.
+- **Prepare purchase orders:** present itemized quantities, costs and delivery estimates.
+- **Require human approval:** never approve an order merely because the user asks a question.
+- **Demonstrate agent-based payment:** coordinate simulated settlement with the selected supplier using Agent Payment Protocol.
+- **Provide native interactive cards:** select supplies, compare offers, review orders and navigate within ASI:One, with readable text alternatives.
+
+## Example workflow
+
+Start a conversation with `@drpill` and send these requests one at a time:
+
+1. `Home`
+2. `Which agents are available?`
+3. `Check my inventory.`
+4. Select saline and nitrile gloves using the interactive inventory card, or ask `Compare suppliers for saline and gloves.`
+5. `Which supplier is cheapest for the complete order?`
+6. `Which supplier can deliver the fastest?`
+7. `Choose MedLine Direct.` (Or select another suitable offer.)
+8. `Show me the purchase order.`
+9. `Approve the simulated order.`
+
+Other supported requests include `What is expiring soon?`, `Check drug shortages.`, `How much amoxicillin do I have left?` and `Can QuickCare deliver saline bags urgently?`. Use `Home`, `Help`, `Back`, `Cancel` or `Retry` to navigate and recover.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    U["Clinic manager"] --> A["ASI:One / Agent Chat Protocol"]
+    A <-->|"Agentverse mailbox"| C["MedStock coordinator"]
+    C <--> F["Forecast"]
+    C <--> S["Shortage Watch"]
+    C <--> M["MedLine Direct"]
+    C <--> V["ValueMed Supply"]
+    C <--> Q["QuickCare Dist"]
+    F --> D["SQLite inventory"]
+    F -.-> I["Delphi FluView (optional)"]
+    S --> FDA["openFDA"]
+    C --> R["Order review and explicit approval"]
+    R --> P["Simulated Agent Payment Protocol"]
+    P --> L["Persistent order ledger"]
+```
+
+Six distinct uAgents run within one Bureau on port 9000. Typed request and response models, request identifiers and asynchronous message handlers allow the coordinator to delegate tasks and collect specialist replies. The five specialists communicate locally; only the coordinator needs an external mailbox for the primary ASI:One experience.
+
+| Agent | Responsibility |
+|---|---|
+| MedStock | Conversation, task orchestration, interactive cards, approvals and payments |
+| Forecast | Demand estimation, stockout prediction, reorder and expiry analysis |
+| Shortage Watch | External generic-name drug-shortage queries |
+| MedLine Direct | Standard-price supplier, simulated 2-day delivery |
+| ValueMed Supply | Budget supplier, simulated 6-day delivery; gloves unavailable |
+| QuickCare Dist | Express supplier, simulated 1-day delivery at a premium |
+
+Supplier names, prices, availability and delivery times are demo configurations, not actual vendor offers.
+
+### Agentverse profiles and public addresses
+
+| Agent | Address | Profile |
+|---|---|---|
+| MedStock Coordinator (@drpill) | `agent1qvkkzwxlj9zlr8gqrds3m84c2ka68dnjxas8nm7ee3463te5d6wusjl5ds4` | [Agentverse](https://agentverse.ai/agents/details/agent1qvkkzwxlj9zlr8gqrds3m84c2ka68dnjxas8nm7ee3463te5d6wusjl5ds4/profile) |
+| Forecast | `agent1qtw8m3qnwdkdvlsjugr2u7gg7623l7jdttuetduzztyvj0vm5e0r2s4dh3w` | [Agentverse](https://agentverse.ai/agents/details/agent1qtw8m3qnwdkdvlsjugr2u7gg7623l7jdttuetduzztyvj0vm5e0r2s4dh3w/profile) |
+| Shortage Watch | `agent1qtnrh4zvth77eyxx5wkept4c9faksrhjrja2zy7pyjqfsnekc5z2w2p6q5e` | [Agentverse](https://agentverse.ai/agents/details/agent1qtnrh4zvth77eyxx5wkept4c9faksrhjrja2zy7pyjqfsnekc5z2w2p6q5e/profile) |
+| MedLine Direct | `agent1qfesr5x35wkyleuejlczyfy7pggwgkzdu5gwmznyz3pr4yrtdtuzssx6weu` | [Agentverse](https://agentverse.ai/agents/details/agent1qfesr5x35wkyleuejlczyfy7pggwgkzdu5gwmznyz3pr4yrtdtuzssx6weu/profile) |
+| ValueMed Supply | `agent1q095g2vzmc4r85ypvfa7jae7gg62tvwtsyna3yqx3d4555x6m0zfgkhp25e` | [Agentverse](https://agentverse.ai/agents/details/agent1q095g2vzmc4r85ypvfa7jae7gg62tvwtsyna3yqx3d4555x6m0zfgkhp25e/profile) |
+| QuickCare Dist | `agent1qtqmzd8knzpl7eh0kjdjnt8ft3qe2qwum70jsnkka3lq0myrufrgzaegx4v` | [Agentverse](https://agentverse.ai/agents/details/agent1qtqmzd8knzpl7eh0kjdjnt8ft3qe2qwum70jsnkka3lq0myrufrgzaegx4v/profile) |
+
+All six agents responded during the live network health check on December 5, 2026. These are public identifiers, not private keys. The supporting agents do not need to be separate conversational assistants. Individual specialist mailbox connection and profile categorization remain subject to Agentverse Inspector support for Bureau-managed agents.
+
+## Technical implementation
+
+| Technology | Application |
+|---|---|
+| Python 3.12 | Agent logic, data processing and orchestration |
+| Fetch.ai uAgents / Bureau | Six independent identities, typed messages and shared runtime |
+| Agentverse | Registration, discovery and coordinator mailbox |
+| ASI:One / Agent Chat Protocol | Primary conversational interface |
+| ASI Interactive Cards | Native selection, quote comparison and order review |
+| Agent Payment Protocol | Simulated supplier invoice settlement |
+| SQLite | Synthetic clinic inventory and persistent order state |
+| openFDA | External drug-shortage information |
+| Delphi FluView | Optional influenza activity adjustment, with fallback |
+
+The prototype uses structured natural-language routes rather than an unrestricted language model. No LLM API key is required.
+
+### Explainable forecasting
+
+The demonstration dataset includes 20 medical inventory items and 180 days of synthetic usage history. The forecast uses recent consumption, a bounded demand trend and an optional flu adjustment. Estimated days of coverage are calculated from current stock divided by estimated daily demand. Reorder recommendations consider supplier lead time and target coverage. Expiry analysis estimates inventory likely to remain unused before its expiry date.
+
+During live testing, the system identified urgent saline and glove stockout risks and vaccine expiry risk. These are operational estimates from synthetic data, not clinically validated predictions or evidence of realized savings.
+
+### Reliability and responsible action
+
+- Explicit approval is required before simulated order submission.
+- Incomplete supplier baskets are excluded from cheapest-complete recommendations.
+- Stale approval cards are rejected.
+- Duplicate approvals reuse the existing order instead of creating a second purchase.
+- Payment amounts, currency and supplier identity are checked against the approved order.
+- Conversation state is isolated by sender and session.
+- Uncertain order outcomes retain their original order ID for safe retry.
+- External API failures are reported, with available-data forecasting and text fallbacks.
+- Live flu data was unavailable during testing. Live FDA availability can vary; a no-match result does not establish that a specific formulation is available.
+
+## Run locally
+
+### Prerequisites
+
+- Python 3.12 recommended
+- Git
+- Internet access for Agentverse registration and external data queries
 
 ```bash
+git clone https://github.com/saieeshamarta/MedStock.git
+cd MedStock
 python -m venv .venv
-# Windows PowerShell: .\.venv\Scripts\Activate.ps1
-# macOS/Linux: source .venv/bin/activate
+```
+
+Activate the virtual environment:
+
+```powershell
+# Windows PowerShell
+.\.venv\Scripts\Activate.ps1
+```
+
+```bash
+# macOS / Linux
+source .venv/bin/activate
+```
+
+Install dependencies and run the automated tests:
+
+```bash
 python -m pip install -r requirements.txt
 python self_test.py
 ```
 
-For a **new, separate demo identity only**, run the following once (it refuses to overwrite an existing `.env`):
+### Create a new local demo identity
+
+For a fresh installation only, create the private configuration file:
 
 ```bash
 python -c "import secrets; from pathlib import Path; Path('.env').open('x').write('AGENT_SEED_SECRET='+secrets.token_hex(32)+'\nPAYMENT_METHOD=demo\n')"
 python run_network.py
 ```
 
-An existing deployment should keep its existing `.env` instead. The database is generated automatically if missing. A new identity has a different public address and needs its own Agentverse registration and mailbox for ASI:One access; it will not inherit the team's `@drpill` handle. The local six-agent network runs independently of the specialists' external mailboxes. The Inspector may have limited support for Bureau-managed agents.
+The command refuses to overwrite an existing `.env`. An existing deployment should retain its existing configuration. The inventory database is generated automatically if missing.
 
-## Install the complete update on an existing Windows deployment
+A new seed creates new public agent identities, not the team's existing `@drpill` identity. Connect the new coordinator to Agentverse using its own registration and mailbox to make it accessible through ASI:One.
 
-1. Extract the downloaded ZIP into a folder outside the running project, such as Downloads.
-2. Double-click **INSTALL_MEDSTOCK.cmd** in the extracted folder.
-3. Keep its single MedStock window open and use the existing **@drpill** chat in ASI:One.
+When startup succeeds, the terminal prints `LOCAL NETWORK CHECK: 6/6 agents responded`. The generated `AGENT_LINKS.html` lists the actual running agent addresses and profile links.
 
-The installer targets `C:\Hackathon\MedStock`, uses the existing Python 3.12 environment at `C:\MedStock-venv`, validates the incoming source, stops only verified MedStock scripts from that project, and backs up matching source under `backups/source-<timestamp>`. It retains `.env`, `private_keys.json`, `clinic.db`, `.git` and `medstock_state.db`.
+### Existing Windows deployment
 
-Do not overlay old V3/V4 patches afterward. If the saved `.env` is missing, installation stops instead of silently changing identities. A different existing project location can be selected with the installer's `-Target` argument.
+The release includes launch and update utilities for the team's existing installation at `C:\Hackathon\MedStock`, with its Python environment at `C:\MedStock-venv`.
 
-The program prints **LOCAL NETWORK CHECK: 6/6 agents responded** after actual health replies. This verifies internal communication. External ASI:One delivery additionally needs the coordinator's existing Agentverse mailbox and Internet access.
+| Utility | Purpose |
+|---|---|
+| `INSTALL_MEDSTOCK.cmd` | Install an update from an extracted release folder, preserving configuration and databases |
+| `START_MEDSTOCK.cmd` | Start the six-agent network |
+| `RESTART_MEDSTOCK.cmd` | Restart verified MedStock processes |
+| `STOP_MEDSTOCK.cmd` | Stop the network |
+| `VIEW_LOGS.cmd` | View the combined log |
+| `AGENT_LINKS.html` | Generated directory of running agents |
 
-### Everyday commands
+The installer backs up matching source files and preserves `.env`, `private_keys.json`, `clinic.db`, `medstock_state.db` and Git history. It stops if required existing configuration is absent rather than silently creating a replacement identity. Its target path can be selected with the installer's `-Target` argument. Do not replace an existing seed or upload private configuration to GitHub.
+
+## Project structure
 
 | File | Purpose |
 |---|---|
-| `START_MEDSTOCK.cmd` | Start one network window; leaves an already-running network alone |
-| `RESTART_MEDSTOCK.cmd` | Stop verified project processes and load updated source |
-| `STOP_MEDSTOCK.cmd` | Stop this project's agents |
-| `VIEW_LOGS.cmd` | Tail `logs/medstock.log` |
-| `AGENT_LINKS.html` | Generated at startup; six friendly names with exact Agentverse and Inspector links |
+| `run_network.py` | Bureau assembly, startup and health checks |
+| `coordinator.py` | Chat Protocol, orchestration and payments |
+| `workflow.py` | Conversational routing, reports and purchasing decisions |
+| `forecast_agent.py`, `forecast.py` | Forecasting and inventory risk analysis |
+| `shortage_agent.py`, `shortage.py` | External shortage checks |
+| `supplier.py` | Three simulated supplier services |
+| `cards.py` | ASI Interactive Card definitions |
+| `models.py` | Structured agent message models |
+| `data_gen.py` | Synthetic inventory generation |
+| `state_store.py` | Persistent simulated-order ledger |
+| `config.py` | Configuration and agent identity derivation |
+| `self_test.py`, `tests/` | Automated verification |
+| `medstock_control.py` | Safe process management |
 
-The old `start_all.ps1`, `restart_medstock.ps1`, `stop_all.ps1` commands remain compatibility wrappers. They use the new launcher. Do not expect six new terminals or six listening ports: the Bureau shares port **9000**.
+## Testing and verification
 
-## Try the workflow in ASI:One
+MedStock V5 documents **39 passing deterministic automated tests** using the installed real uAgents SDK. The tests cover specialist messaging, procurement, payment exchange, navigation, card payloads, duplicate safety, isolated conversation state, and process management.
 
-Send one message at a time to `@drpill`:
-
-1. **What can you do?**
-2. **Which agents are available?**
-3. **Check my inventory.**
-4. **Compare suppliers for saline and gloves.**
-5. **Which supplier is cheapest for the complete order?**
-6. **Choose MedLine Direct.**
-7. **Show me the purchase order.**
-8. **Approve the simulated order.**
-
-Other tested requests include:
-
-- **Can QuickCare deliver saline bags urgently?**
-- **Can ValueMed Supply provide nitrile gloves or saline bags at a lower price?**
-- **What is expiring soon?**
-- **How much amoxicillin do I have left?**
-- **Compare supplier quotes.**
-- **Home**, **Help**, **Back**, **Cancel**, **Retry**.
-
-Questions do not approve orders. The assistant presents a draft first and requires an explicit approval. Stale card approvals are rejected. A duplicate approval reuses the original order. If submission has an uncertain outcome, it keeps the same order ID for retry instead of claiming the order was cancelled.
-
-## Six agents and what each proves
-
-| Agent | Service | Evidence in combined log |
-|---|---|---|
-| MedStock | Conversation, orchestration and approval | `CHAT handled`, PO/payment events |
-| Forecast | Demand and stockout estimates from SQLite | `REQUEST Forecast` / `RESPONSE Forecast` |
-| Shortage Watch | External generic-name shortage queries | `REQUEST Shortage Watch` / `RESPONSE Shortage Watch` |
-| MedLine Direct | Standard simulated quotes, 2-day lead time | Supplier quote/confirmation messages |
-| ValueMed Supply | Lower prices, 6-day lead time, gloves unavailable | Quote explicitly shows incomplete basket |
-| QuickCare Dist | Higher prices, 1-day lead time | Fast supplier quote and payment messages |
-
-These prices and lead times are demo configurations, not real vendor offers. Each agent keeps the original seed derivation and a distinct public address. Running them in one process does not merge their identities.
-
-```mermaid
-flowchart TD
-    ASI["ASI:One · @drpill"] --> C["MedStock coordinator"]
-    C --> F["Forecast"]
-    C --> S["Shortage Watch"]
-    C --> V["Three supplier agents"]
-    F --> D["SQLite inventory"]
-    S --> FDA["openFDA"]
-    V --> P["Quotes → approval → simulated payment"]
+```bash
+python self_test.py
 ```
 
-All internal requests use the real uAgents dispatcher and typed models with request IDs. Explicit response handlers and concurrent coordinator message handling allow responses to arrive while a chat awaits them. Conversation locks are per sender and session; two users cannot approve each other's draft. Local requests no longer depend on five separately connected remote mailboxes.
+The automated tests do not prove external service availability or signed-in client behavior. Separate live testing confirmed all six agent health responses, inventory analysis and interactive-card rendering in ASI:One. See [VERIFICATION.md](VERIFICATION.md) for detailed test results and scope.
 
-### Agentverse and profiles
+## Business model and future development
 
-#### Live deployment: six public agent addresses
+MedStock is intended for independent clinics, community pharmacies and small healthcare facilities that could benefit from an accessible digital inventory and procurement assistant. Potential revenue models include monthly subscriptions, usage-based analysis fees and transparent supplier referral arrangements.
 
-Addresses confirmed by the team's V5 startup and six-agent health check on December 5, 2026. These are public identifiers, not secret seeds.
+The demonstrated Payment Protocol settles a simulated supplier invoice, not an implemented subscription billing service. The proposed business model has not been market-tested.
 
-| Agent | Public address | Agentverse |
-|---|---|---|
-| MedStock (Coordinator · @drpill) | `agent1qvkkzwxlj9zlr8gqrds3m84c2ka68dnjxas8nm7ee3463te5d6wusjl5ds4` | [Profile](https://agentverse.ai/agents/details/agent1qvkkzwxlj9zlr8gqrds3m84c2ka68dnjxas8nm7ee3463te5d6wusjl5ds4/profile) |
-| Forecast | `agent1qtw8m3qnwdkdvlsjugr2u7gg7623l7jdttuetduzztyvj0vm5e0r2s4dh3w` | [Profile](https://agentverse.ai/agents/details/agent1qtw8m3qnwdkdvlsjugr2u7gg7623l7jdttuetduzztyvj0vm5e0r2s4dh3w/profile) |
-| Shortage Watch | `agent1qtnrh4zvth77eyxx5wkept4c9faksrhjrja2zy7pyjqfsnekc5z2w2p6q5e` | [Profile](https://agentverse.ai/agents/details/agent1qtnrh4zvth77eyxx5wkept4c9faksrhjrja2zy7pyjqfsnekc5z2w2p6q5e/profile) |
-| MedLine Direct | `agent1qfesr5x35wkyleuejlczyfy7pggwgkzdu5gwmznyz3pr4yrtdtuzssx6weu` | [Profile](https://agentverse.ai/agents/details/agent1qfesr5x35wkyleuejlczyfy7pggwgkzdu5gwmznyz3pr4yrtdtuzssx6weu/profile) |
-| ValueMed Supply | `agent1q095g2vzmc4r85ypvfa7jae7gg62tvwtsyna3yqx3d4555x6m0zfgkhp25e` | [Profile](https://agentverse.ai/agents/details/agent1q095g2vzmc4r85ypvfa7jae7gg62tvwtsyna3yqx3d4555x6m0zfgkhp25e/profile) |
-| QuickCare Dist | `agent1qtqmzd8knzpl7eh0kjdjnt8ft3qe2qwum70jsnkka3lq0myrufrgzaegx4v` | [Profile](https://agentverse.ai/agents/details/agent1qtqmzd8knzpl7eh0kjdjnt8ft3qe2qwum70jsnkka3lq0myrufrgzaegx4v/profile) |
-
-Only the coordinator is intended for direct ASI:One chat. The five specialist agents respond through the local Bureau; their external mailbox/profile accessibility may vary. Keep the host network running during judging.
-
-
-The existing MedStock profile address is derived from the same local `.env`. The code does not generate a replacement identity. The coordinator's current profile is:
-
-[MedStock on Agentverse](https://agentverse.ai/agents/details/agent1qvkkzwxlj9zlr8gqrds3m84c2ka68dnjxas8nm7ee3463te5d6wusjl5ds4/profile)
-
-At startup, `AGENT_LINKS.html` is generated from the **actual running addresses**, so it is the authoritative local directory. Every Inspector link uses the Bureau's shared port. To add an unclaimed specialist to **My Agents**, open its Inspector link on the computer running MedStock and connect its mailbox. Local agent-to-agent collaboration already works without those extra mailbox connections. Profile visibility and claim status are external settings, not proof of successful requests.
-
-The coordinator still speaks Agent Chat Protocol and uses its mailbox for ASI:One. The suppliers speak the structured quote/order protocols and Agent Payment Protocol; they are not five separate general chatbots. Handles and avatars are managed on Agentverse. Startup does not overwrite profile descriptions, avatars or handles.
-
-## Data and honesty
-
-`clinic.db` contains synthetic supply inventory and usage. It is created only when missing; running `data_gen.py` no longer deletes an existing database. `medstock_state.db` stores approved simulated orders and transaction IDs to prevent duplicate settlement. Neither is included in the downloadable code or should be committed to Git.
-
-Forecasts use the recent usage average, a bounded trend factor and an optional flu activity adjustment. They are transparent estimates for this demo, not clinical recommendations. Expiry and shortage results are separate from procurement approval.
-
-Live openFDA and flu endpoints can be unavailable. A failed query is marked **unavailable**. No matching generic-name record is not a guarantee of supply for every formulation. A demo shortage override is explicitly labelled simulation, never an FDA finding. Set `MEDSTOCK_LIVE_DATA=false` only when intentionally running without live external data; the report says that it was not checked.
-
-Only **demo USD payments** are supported. No on-chain transaction is sent. API registration is used for discovery; this release does not attempt paid on-chain registration. Monetary amounts and supplier identity are checked against the user-approved order. Quotes for missing items are marked partial and excluded from cheapest-complete recommendations.
-
-## Native cards and text fallback
-
-Cards use documented ASI V1 payloads for a home menu, item selection, supplier carousel and order review. Form fields use `name`; the old incorrect `id` field is gone. Buttons carry report, quote or order IDs to reject stale selections. Responses also include readable Markdown tables and complete text actions.
-
-Payload shape is tested locally against the documented contract. The signed-in ASI:One client's actual card rendering has not been verified here. If it renders only text, the documented typed workflow remains usable. A long `agent1...` value is a public address; the generated directory and `@drpill` avoid needing to memorize it.
-
-## Tests
-
-Use the same Python environment:
-
-```powershell
-C:\MedStock-venv\Scripts\python.exe self_test.py
-```
-
-The test runner uses fresh temporary databases and public test-only seeds, skips loading `.env`, and invokes the **actual installed uAgents SDK**. Tests do not use the earlier `tests/stub` message bus. They verify workflow navigation, real forecast/shortage/supplier messages, order and payment exchanges, duplicate safety, context isolation, card payloads and process ownership.
-
-External registration, mailbox service and live data providers are excluded from deterministic local tests. No claim is made that local tests validate the signed-in ASI:One interface or Windows-specific shell execution. See `VERIFICATION.md` for the exact release result and boundary.
-
-## Developer entry points
-
-- `run_network.py`: production Bureau, profile links, combined logging and startup health check.
-- `coordinator.py`: Chat Protocol, request correlation, per-session state and approved payments.
-- `workflow.py`: tested conversational routing, readable reports and approval flow.
-- `cards.py`: documented native card payloads.
-- `forecast_agent.py`, `shortage_agent.py`, `supplier.py`: six-agent service implementations.
-- `medstock_control.py`: precise process ownership, safe restart and duplicate prevention.
-- `state_store.py`: persistent simulated-order ledger.
-
-Configuration is read from `.env` beside `config.py`; process environment variables retain their usual precedence. Existing `AGENT_SEED_SECRET` and optional `COORDINATOR_SEED` must stay unchanged. This release resolves specialists from the shared saved secret; obsolete address overrides are not used.
-
-## Primary technical references
-
-- [Fetch.ai Bureau](https://uagents.fetch.ai/docs/guides/bureau)
-- [uAgents source and releases](https://github.com/fetchai/uAgents)
-- [ASI Interactive Cards](https://innovationlab.fetch.ai/resources/docs/interactive-cards/asi-interactive-cards)
-- [Agent Chat Protocol integration](https://innovationlab.fetch.ai/resources/docs/examples/chat-protocol/asi-compatible-uagents)
-- [openFDA shortage query reference](https://open.fda.gov/apis/drug/drugshortages/example-api-queries/)
-
-## Business model and deployment scope
-
-The proposed customers are independent clinics and small pharmacies without dedicated supply-chain teams. A subscription for inventory monitoring and procurement assistance, or usage-based fees for completed checks, could support a commercial service. Transparent supplier referral fees are another potential revenue stream. The demonstrated Payment Protocol exchange settles a **simulated supplier invoice**, not a production subscription or real payment. A production deployment would need verified vendor integrations, authorization, security, auditability and clinical/operational validation.
+Future development would connect verified supplier APIs, real inventory systems and secure payment services, with appropriate access controls, auditability and operational validation. The prototype is not a production-certified medical or procurement system.
 
 ## Hackathon submission
 
-- [SJSU Fetch-a-thon hackpack](https://innovationlab.fetch.ai/events/hackathons/sjsu-fetch-a-thon-2026-lwmhcc0qbwrsaef/hackpack)
-- [Live agent profile](https://agentverse.ai/agents/details/agent1qvkkzwxlj9zlr8gqrds3m84c2ka68dnjxas8nm7ee3463te5d6wusjl5ds4/profile)
-- [Verification and test results](VERIFICATION.md)
-- [MedStock demo video](https://drive.google.com/file/d/1wadwU7E_ALmkm4ZLvbHhVzayeot6J5dy/view?ts=6b144e60)
-- [Shared ASI:One demonstration conversation](https://asi1.ai/shared-chat/8823932d-c118-46d2-bd5f-c5b1aa67931b)
+Built for the **SJSU Fetch-a-thon 2026** — demonstrating the transition from intent to coordinated, human-approved action.
 
-The primary workflow remains inside ASI:One. The generated local directory is a convenience for opening agent profiles, not a replacement application.
+- [Official hackpack](https://innovationlab.fetch.ai/events/hackathons/sjsu-fetch-a-thon-2026-lwmhcc0qbwrsaef/hackpack)
+- [Demo video](https://drive.google.com/file/d/1wadwU7E_ALmkm4ZLvbHhVzayeot6J5dy/view?ts=6b144e60)
+- [Shared ASI:One conversation](https://asi1.ai/shared-chat/8823932d-c118-46d2-bd5f-c5b1aa67931b)
+- [Agentverse coordinator profile](https://agentverse.ai/agents/details/agent1qvkkzwxlj9zlr8gqrds3m84c2ka68dnjxas8nm7ee3463te5d6wusjl5ds4/profile)
+- [Verification report](VERIFICATION.md)
+
+### Technical references
+
+- [uAgents Bureau](https://uagents.fetch.ai/docs/guides/bureau)
+- [uAgents source and releases](https://github.com/fetchai/uAgents)
+- [Agent Chat Protocol](https://innovationlab.fetch.ai/resources/docs/examples/chat-protocol/asi-compatible-uagents)
+- [ASI Interactive Cards](https://innovationlab.fetch.ai/resources/docs/interactive-cards/asi-interactive-cards)
+- [openFDA drug shortage queries](https://open.fda.gov/apis/drug/drugshortages/example-api-queries/)
+
+**MedStock — Predict. Coordinate. Act.**
