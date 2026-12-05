@@ -106,6 +106,22 @@ All internal requests use the real uAgents dispatcher and typed models with requ
 
 ### Agentverse and profiles
 
+#### Live deployment: six public agent addresses
+
+Addresses confirmed by the team's V5 startup and six-agent health check on December 5, 2026. These are public identifiers, not secret seeds.
+
+| Agent | Public address | Agentverse |
+|---|---|---|
+| MedStock (Coordinator · @drpill) | `agent1qvkkzwxlj9zlr8gqrds3m84c2ka68dnjxas8nm7ee3463te5d6wusjl5ds4` | [Profile](https://agentverse.ai/agents/details/agent1qvkkzwxlj9zlr8gqrds3m84c2ka68dnjxas8nm7ee3463te5d6wusjl5ds4/profile) |
+| Forecast | `agent1qtw8m3qnwdkdvlsjugr2u7gg7623l7jdttuetduzztyvj0vm5e0r2s4dh3w` | [Profile](https://agentverse.ai/agents/details/agent1qtw8m3qnwdkdvlsjugr2u7gg7623l7jdttuetduzztyvj0vm5e0r2s4dh3w/profile) |
+| Shortage Watch | `agent1qtnrh4zvth77eyxx5wkept4c9faksrhjrja2zy7pyjqfsnekc5z2w2p6q5e` | [Profile](https://agentverse.ai/agents/details/agent1qtnrh4zvth77eyxx5wkept4c9faksrhjrja2zy7pyjqfsnekc5z2w2p6q5e/profile) |
+| MedLine Direct | `agent1qfesr5x35wkyleuejlczyfy7pggwgkzdu5gwmznyz3pr4yrtdtuzssx6weu` | [Profile](https://agentverse.ai/agents/details/agent1qfesr5x35wkyleuejlczyfy7pggwgkzdu5gwmznyz3pr4yrtdtuzssx6weu/profile) |
+| ValueMed Supply | `agent1q095g2vzmc4r85ypvfa7jae7gg62tvwtsyna3yqx3d4555x6m0zfgkhp25e` | [Profile](https://agentverse.ai/agents/details/agent1q095g2vzmc4r85ypvfa7jae7gg62tvwtsyna3yqx3d4555x6m0zfgkhp25e/profile) |
+| QuickCare Dist | `agent1qtqmzd8knzpl7eh0kjdjnt8ft3qe2qwum70jsnkka3lq0myrufrgzaegx4v` | [Profile](https://agentverse.ai/agents/details/agent1qtqmzd8knzpl7eh0kjdjnt8ft3qe2qwum70jsnkka3lq0myrufrgzaegx4v/profile) |
+
+Only the coordinator is intended for direct ASI:One chat. The five specialist agents respond through the local Bureau; their external mailbox/profile accessibility may vary. Keep the host network running during judging.
+
+
 The existing MedStock profile address is derived from the same local `.env`. The code does not generate a replacement identity. The coordinator's current profile is:
 
 [MedStock on Agentverse](https://agentverse.ai/agents/details/agent1qvkkzwxlj9zlr8gqrds3m84c2ka68dnjxas8nm7ee3463te5d6wusjl5ds4/profile)
