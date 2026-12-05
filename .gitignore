@@ -5,3 +5,4 @@ __pycache__/
 *.pyc
 clinic.db
 logs/
+private_keys.json
